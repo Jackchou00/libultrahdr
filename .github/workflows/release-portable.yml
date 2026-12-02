@@ -36,10 +36,6 @@ jobs:
             expected_machine: '14c machine'
             asset: ultrahdr_app-windows-x86.zip
 
-          - name: macos-arm64
-            os: macos-latest
-            asset: ultrahdr_app-macos-arm64.tar.gz
-
     env:
       CHECKOUT_REF: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
 
@@ -80,16 +76,6 @@ jobs:
           }
           nasm -v
 
-      - name: Install build tools (macOS)
-        if: runner.os == 'macOS'
-        shell: bash
-        run: |
-          for pkg in nasm ninja pkg-config; do
-            brew list "$pkg" >/dev/null 2>&1 || brew install "$pkg"
-          done
-          nasm -v
-          ninja --version
-
       - name: Setup CMake
         uses: jwlawson/actions-setup-cmake@v2
         with:
@@ -107,23 +93,6 @@ jobs:
             -DUHDR_BUILD_TESTS=OFF `
             -DUHDR_BUILD_DEPS=ON `
             -DUHDR_ENABLE_HEIF=ON `
-            -DUHDR_ENABLE_INSTALL=OFF
-
-      - name: Configure CMake (macOS)
-        if: runner.os == 'macOS'
-        shell: bash
-        run: |
-          cmake -G Ninja -S . -B build \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_C_COMPILER=clang \
-            -DCMAKE_CXX_COMPILER=clang++ \
-            -DCMAKE_OSX_ARCHITECTURES=arm64 \
-            -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 \
-            -DBUILD_SHARED_LIBS=OFF \
-            -DUHDR_BUILD_EXAMPLES=ON \
-            -DUHDR_BUILD_TESTS=OFF \
-            -DUHDR_BUILD_DEPS=ON \
-            -DUHDR_ENABLE_HEIF=ON \
             -DUHDR_ENABLE_INSTALL=OFF
 
       - name: Build
@@ -160,24 +129,6 @@ jobs:
           & $exe -m 1 -j $output -P
           if ($LASTEXITCODE -ne 0) { throw "Decode smoke test failed" }
 
-      - name: Verify and smoke-test macOS executable
-        if: runner.os == 'macOS'
-        shell: bash
-        run: |
-          set -euo pipefail
-          exe="build/ultrahdr_app"
-
-          test "$(lipo -archs "$exe")" = "arm64"
-          otool -L "$exe" | tee "$RUNNER_TEMP/otool.txt"
-          if grep -Ei 'libuhdr|libjpeg|libheif|homebrew|/opt/|/usr/local/' "$RUNNER_TEMP/otool.txt"; then
-            echo "Executable still depends on a non-system dylib" >&2
-            exit 1
-          fi
-
-          output="$RUNNER_TEMP/ultrahdr-smoke.jpeg"
-          "$exe" -m 0 -p tests/data/raw_p010_image.p010 -w 1280 -h 720 -a 0 -z "$output"
-          "$exe" -m 1 -j "$output" -P
-
       - name: Package Windows executable
         if: runner.os == 'Windows'
         shell: pwsh
@@ -190,20 +141,6 @@ jobs:
           New-Item -ItemType Directory -Path $stage | Out-Null
           Copy-Item $exe (Join-Path $stage "ultrahdr_app.exe")
           Compress-Archive -Path (Join-Path $stage "ultrahdr_app.exe") -DestinationPath $env:ASSET -Force
-
-      - name: Package macOS executable
-        if: runner.os == 'macOS'
-        shell: bash
-        env:
-          ASSET: ${{ matrix.asset }}
-        run: |
-          set -euo pipefail
-          stage="$RUNNER_TEMP/release-stage"
-          rm -rf "$stage"
-          mkdir -p "$stage"
-          cp build/ultrahdr_app "$stage/ultrahdr_app"
-          chmod 755 "$stage/ultrahdr_app"
-          tar -czf "$ASSET" -C "$stage" ultrahdr_app
 
       - name: Upload release asset
         uses: actions/upload-artifact@v4
@@ -237,4 +174,3 @@ jobs:
           fail_on_unmatched_files: true
           files: |
             dist/*.zip
-            dist/*.tar.gz
