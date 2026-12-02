@@ -37,7 +37,7 @@ jobs:
             asset: ultrahdr_app-windows-x86.zip
 
           - name: macos-arm64
-            os: macos-15
+            os: macos-latest
             asset: ultrahdr_app-macos-arm64.tar.gz
 
     env:
