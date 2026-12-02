@@ -1,7 +1,7 @@
 name: Build and Test CI - Linux
 # Build and Test CI for ubuntu-latest
 
-on: [ push, pull_request ]
+on: [pull_request]
 
 permissions:
   contents: read

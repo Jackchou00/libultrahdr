@@ -1,7 +1,7 @@
 name: Build and Test CI - Windows
 # Build and Test CI for windows-latest
 
-on: [ push, pull_request ]
+on: [pull_request]
 
 jobs:
   build:

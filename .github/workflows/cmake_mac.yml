@@ -1,7 +1,7 @@
 name: Build and Test CI - macOS
 # Build and Test CI for macOS-latest
 
-on: [ push, pull_request ]
+on: [pull_request]
 
 jobs:
   build:
